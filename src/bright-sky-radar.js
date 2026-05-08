@@ -43,7 +43,7 @@ class BrightSkyRadar extends HTMLElement {
       this.fetchRadarData();
     }
     else if (name === 'size') {
-      const sizeVal = Number(newValue) || 400;
+      const sizeVal = Number(newValue);
       if (this.canvas && Number.isFinite(sizeVal) && sizeVal > 0) {
         this.canvas.width = sizeVal;
         this.canvas.height = sizeVal;
@@ -78,7 +78,7 @@ class BrightSkyRadar extends HTMLElement {
 
     this.canvas = document.createElement('canvas');
     this.canvas.classList.add('bright-sky-radar-canvas');
-    const size = Number(this.getAttribute('size')) || 512;
+    const size = Number(this.getAttribute('size'));
     this.canvas.width = size;
     this.canvas.height = size;
     this.canvas.style.border = '1px solid #ccc';
@@ -154,9 +154,9 @@ class BrightSkyRadar extends HTMLElement {
 
   async fetchRadarData() {
     try {
-      const lat = this.getAttribute('lat') || '48.8';
-      const lon = this.getAttribute('lon') || '9.08';
-      const dist = this.getAttribute('dist') || '100000';
+      const lat = this.getAttribute('lat');
+      const lon = this.getAttribute('lon');
+      const dist = this.getAttribute('dist');
 
       const response = await fetch(`https://api.brightsky.dev/radar?lat=${lat}&lon=${lon}&distance=${dist}&format=plain`);
       if (!response.ok) {

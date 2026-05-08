@@ -43,6 +43,6 @@ Notes:
 These methods expose a compact API for embedding and controlling the `bright-sky-radar` Web Component in pages.
 
 ## TODOs:
-- clean up slop
+- clean up slop / validity checks etc
 - cache openstreetmap tiles
 - ensure openstreetmap TOS / referer etc correct 
