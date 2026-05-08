@@ -1,0 +1,10 @@
+{
+  "name": "bright-sky-radar",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "clean": "node scripts/clean.js",
+    "build": "node scripts/build.js",
+    "test": "npm run clean && npm run build"
+  }
+}

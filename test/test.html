@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>BrightSkyRadar Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      margin: 0
+    }
+
+    #controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      background: #f7f7f7;
+      border-bottom: 1px solid #e0e0e0
+    }
+
+    .bright-sky-radar-container {
+      background-color: rgba(128, 128, 128, 0.1)
+    }
+  </style>
+  <script type="module">
+class BrightSkyRadar extends HTMLElement {
+  static observedAttributes = ['lat', 'lon', 'dist', 'size'];
+
+  constructor() {
+    super();
+    this.allRadarData = [];
+    this.renderedCanvases = [];
+    this.timestamps = [];
+    this.currentIndex = 0;
+    this.isAnimating = false;
+    this.animationFrameId = null;
+    this.refreshIntervalId = null;
+    this.animationSpeed = 100;
+    this.canvas = null;
+    this.mapMosaicCanvas = null;
+    this.mapSourceRect = null;
+    this.currentViewportBounds = null;
+    this.mapZoom = 7;
+    this.mapTileMargin = 0;
+    this.radarCellKm = 1;
+    this.ctx = null;
+    this.loading = null;
+    this.timeInfo = null;
+  }
+
+  connectedCallback() {
+    this.render();
+    this.fetchRadarData();
+    this.startRefresh();
+  }
+
+  disconnectedCallback() {
+    this.stopAnimation();
+    this.stopRefresh();
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (oldValue === newValue) {
+      return;
+    }
+
+    if (['lat', 'lon', 'dist'].includes(name)) {
+      this.fetchRadarData();
+    }
+    else if (name === 'size') {
+      const sizeVal = Number(newValue) || 400;
+      if (this.canvas && Number.isFinite(sizeVal) && sizeVal > 0) {
+        this.canvas.width = sizeVal;
+        this.canvas.height = sizeVal;
+        this.canvas.style.width = sizeVal + 'px';
+        this.canvas.style.height = sizeVal + 'px';
+        this.updateDisplay();
+      }
+    }
+  }
+
+  render() {
+    this.innerHTML = '';
+
+    const container = document.createElement('div');
+    container.classList.add('bright-sky-radar-container');
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.alignItems = 'center';
+    container.style.padding = '1rem';
+
+    this.loading = document.createElement('div');
+    this.loading.classList.add('bright-sky-radar-loading', 'bright-sky-radar-text');
+    this.loading.style.margin = '20px';
+    this.loading.style.fontSize = '16px';
+    this.loading.textContent = 'Loading radar data...';
+
+    this.timeInfo = document.createElement('span');
+    this.timeInfo.classList.add('bright-sky-radar-timeinfo', 'bright-sky-radar-text');
+    this.timeInfo.style.minWidth = '200px';
+    this.timeInfo.style.marginBottom = '10px';
+    this.timeInfo.textContent = 'Loading...';
+
+    this.canvas = document.createElement('canvas');
+    this.canvas.classList.add('bright-sky-radar-canvas');
+    const size = Number(this.getAttribute('size')) || 512;
+    this.canvas.width = size;
+    this.canvas.height = size;
+    this.canvas.style.border = '1px solid #ccc';
+    this.canvas.style.imageRendering = 'pixelated';
+
+    container.appendChild(this.loading);
+    container.appendChild(this.timeInfo);
+    container.appendChild(this.canvas);
+    this.appendChild(container);
+    this.ctx = this.canvas.getContext('2d');
+  }
+
+  getColor(value) {
+    if (value === 0) return '#ffffff';
+    if (value < 10) return '#e0f0ff';
+    if (value < 50) return '#90d0ff';
+    if (value < 100) return '#0080ff';
+    if (value < 200) return '#0040ff';
+    if (value < 500) return '#8000ff';
+    return '#ff0000';
+  }
+
+  hexToRgb(hex) {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!result) {
+      return { r: 255, g: 255, b: 255 };
+    }
+
+    return {
+      r: parseInt(result[1], 16),
+      g: parseInt(result[2], 16),
+      b: parseInt(result[3], 16)
+    };
+  }
+
+  renderRadarToCanvas(data) {
+    const tempCanvas = document.createElement('canvas');
+    const height = data.length;
+    const width = data[0].length;
+    tempCanvas.width = width;
+    tempCanvas.height = height;
+
+    const tempCtx = tempCanvas.getContext('2d');
+    const imgData = tempCtx.createImageData(width, height);
+    const pixelData = imgData.data;
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const value = data[y][x];
+        const color = this.getColor(value);
+        const rgb = this.hexToRgb(color);
+        const idx = (y * width + x) * 4;
+        pixelData[idx] = rgb.r;
+        pixelData[idx + 1] = rgb.g;
+        pixelData[idx + 2] = rgb.b;
+        pixelData[idx + 3] = value === 0 ? 0 : 255;
+      }
+    }
+
+    tempCtx.putImageData(imgData, 0, 0);
+
+    const centerX = Math.floor((width / 2) - 1);
+    const centerY = Math.floor((height / 2) - 1);
+    const centerImgData = tempCtx.createImageData(3, 3);
+    centerImgData.data[0] = 255;
+    centerImgData.data[1] = 0;
+    centerImgData.data[2] = 0;
+    centerImgData.data[3] = 255;
+    tempCtx.putImageData(centerImgData, centerX, centerY);
+
+    return tempCanvas;
+  }
+
+  async fetchRadarData() {
+    try {
+      const lat = this.getAttribute('lat') || '48.8';
+      const lon = this.getAttribute('lon') || '9.08';
+      const dist = this.getAttribute('dist') || '100000';
+
+      const response = await fetch(`https://api.brightsky.dev/radar?lat=${lat}&lon=${lon}&distance=${dist}&format=plain`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const radar = Array.isArray(data.radar) ? data.radar : [];
+      if (radar.length === 0) {
+        throw new Error('No radar data returned');
+      }
+
+      this.allRadarData = radar;
+      this.currentIndex = 0;
+      this.renderedCanvases = [];
+      this.timestamps = [];
+      this.loading.textContent = 'Rendering radar data...';
+      this.loading.style.display = 'block';
+
+      for (let i = 0; i < this.allRadarData.length; i++) {
+        const radarRecord = this.allRadarData[i];
+        if (!Array.isArray(radarRecord.precipitation_5)) {
+          continue;
+        }
+
+        this.renderedCanvases.push(this.renderRadarToCanvas(radarRecord.precipitation_5));
+        this.timestamps.push(new Date(radarRecord.timestamp).toLocaleString());
+      }
+
+      if (this.renderedCanvases.length === 0) {
+        throw new Error('No valid precipitation data found');
+      }
+
+      this.loading.style.display = 'none';
+      const firstFrame = this.renderedCanvases[0];
+      const distMeters = Number(dist);
+      this.currentViewportBounds = Number.isFinite(distMeters) && distMeters > 0
+        ? this.buildViewportBoundsFromDistance(Number(lat), Number(lon), distMeters)
+        : this.buildViewportBounds(Number(lat), Number(lon), firstFrame.height, firstFrame.width);
+      await this.loadMapTilesForBounds(this.currentViewportBounds, this.mapZoom);
+      this.updateDisplay();
+      this.startAnimation();
+    } catch (error) {
+      this.stopAnimation();
+      this.loading.style.display = 'block';
+      this.loading.textContent = `Error loading data: ${error.message}`;
+      this.timeInfo.textContent = 'Unable to display radar data';
+      console.error('Error:', error);
+    }
+  }
+
+  updateDisplay() {
+    if (this.renderedCanvases.length === 0 || !this.ctx) {
+      return;
+    }
+
+    this.timeInfo.textContent = `Record ${String(this.currentIndex + 1).padStart(2, '0')} of ${this.renderedCanvases.length}: ${this.timestamps[this.currentIndex]}`;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.mapMosaicCanvas && this.mapSourceRect) {
+      this.ctx.drawImage(
+        this.mapMosaicCanvas,
+        this.mapSourceRect.x,
+        this.mapSourceRect.y,
+        this.mapSourceRect.width,
+        this.mapSourceRect.height,
+        0,
+        0,
+        this.canvas.width,
+        this.canvas.height
+      );
+    }
+    const sourceCanvas = this.renderedCanvases[this.currentIndex];
+    this.ctx.globalAlpha = 0.75;
+    this.ctx.drawImage(sourceCanvas, 0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.globalAlpha = 1;
+  }
+
+  startAnimation() {
+    if (this.isAnimating || this.renderedCanvases.length === 0) {
+      return;
+    }
+    this.isAnimating = true;
+    this.animate();
+  }
+
+  stopAnimation() {
+    this.isAnimating = false;
+    if (this.animationFrameId) {
+      clearTimeout(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+  }
+
+  startRefresh(intervalMs = 5 * 60 * 1000) {
+    if (this.refreshIntervalId) {
+      return;
+    }
+    this.refreshIntervalId = setInterval(() => this.fetchRadarData(), intervalMs);
+  }
+
+  stopRefresh() {
+    if (!this.refreshIntervalId) {
+      return;
+    }
+    clearInterval(this.refreshIntervalId);
+    this.refreshIntervalId = null;
+  }
+
+  animate() {
+    if (!this.isAnimating || this.renderedCanvases.length === 0) {
+      return;
+    }
+
+    this.currentIndex++;
+    if (this.currentIndex >= this.renderedCanvases.length) {
+      this.currentIndex = 0;
+    }
+
+    this.updateDisplay();
+    this.animationFrameId = setTimeout(() => this.animate(), this.animationSpeed);
+  }
+
+  lonToTileX(lon, zoom) {
+    return ((lon + 180) / 360) * Math.pow(2, zoom);
+  }
+
+  latToTileY(lat, zoom) {
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const latRad = clampedLat * Math.PI / 180;
+    return (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * Math.pow(2, zoom);
+  }
+
+  buildViewportBounds(centerLat, centerLon, rows, cols) {
+    const totalHeightKm = rows * this.radarCellKm;
+    const totalWidthKm = cols * this.radarCellKm;
+    const halfHeightKm = totalHeightKm / 2;
+    const halfWidthKm = totalWidthKm / 2;
+    const latPerKm = 1 / 110.574;
+    const lonPerKm = 1 / (111.320 * Math.max(0.2, Math.cos(centerLat * Math.PI / 180)));
+    const latOffset = halfHeightKm * latPerKm;
+    const lonOffset = halfWidthKm * lonPerKm;
+
+    return {
+      minLat: centerLat - latOffset,
+      maxLat: centerLat + latOffset,
+      minLon: centerLon - lonOffset,
+      maxLon: centerLon + lonOffset
+    };
+  }
+
+  buildViewportBoundsFromDistance(centerLat, centerLon, distMeters) {
+    const distKm = distMeters / 1000;
+    const latPerKm = 1 / 110.574;
+    const lonPerKm = 1 / (111.320 * Math.max(0.2, Math.cos(centerLat * Math.PI / 180)));
+    const latOffset = distKm * latPerKm;
+    const lonOffset = distKm * lonPerKm;
+
+    return {
+      minLat: centerLat - latOffset,
+      maxLat: centerLat + latOffset,
+      minLon: centerLon - lonOffset,
+      maxLon: centerLon + lonOffset
+    };
+  }
+
+  loadTileImage(zoom, tileX, tileY) {
+    const tileCount = Math.pow(2, zoom);
+    if (tileY < 0 || tileY >= tileCount) {
+      return Promise.resolve(null);
+    }
+
+    const wrappedX = ((tileX % tileCount) + tileCount) % tileCount;
+    const img = new Image();
+    img.src = `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${tileY}.png`;
+
+    return new Promise((resolve) => {
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+    });
+  }
+
+  async loadMapTilesForBounds(bounds, zoom) {
+    const corners = [
+      { x: this.lonToTileX(bounds.minLon, zoom), y: this.latToTileY(bounds.maxLat, zoom) }, // NW
+      { x: this.lonToTileX(bounds.maxLon, zoom), y: this.latToTileY(bounds.maxLat, zoom) }, // NE
+      { x: this.lonToTileX(bounds.minLon, zoom), y: this.latToTileY(bounds.minLat, zoom) }, // SW
+      { x: this.lonToTileX(bounds.maxLon, zoom), y: this.latToTileY(bounds.minLat, zoom) }  // SE
+    ];
+
+    const tileXs = corners.map((corner) => Math.floor(corner.x));
+    const tileYs = corners.map((corner) => Math.floor(corner.y));
+    const tileXMin = Math.min(...tileXs);
+    const tileXMax = Math.max(...tileXs);
+    const tileYMin = Math.min(...tileYs);
+    const tileYMax = Math.max(...tileYs);
+
+    const tileWidth = (tileXMax - tileXMin) + 1;
+    const tileHeight = (tileYMax - tileYMin) + 1;
+    const mosaicCanvas = document.createElement('canvas');
+    mosaicCanvas.width = tileWidth * 256;
+    mosaicCanvas.height = tileHeight * 256;
+    const mosaicCtx = mosaicCanvas.getContext('2d');
+
+    const loads = [];
+    const uniqueEdgeTiles = new Set();
+    for (const corner of corners) {
+      const tileX = Math.floor(corner.x);
+      const tileY = Math.floor(corner.y);
+      uniqueEdgeTiles.add(`${tileX},${tileY}`);
+    }
+
+    for (const tileKey of uniqueEdgeTiles) {
+      const [tileX, tileY] = tileKey.split(',').map(Number);
+      loads.push(
+        this.loadTileImage(zoom, tileX, tileY).then((img) => ({ img, tileX, tileY }))
+      );
+    }
+
+    const results = await Promise.all(loads);
+    for (const result of results) {
+      if (!result.img) {
+        continue;
+      }
+
+      const drawX = (result.tileX - tileXMin) * 256;
+      const drawY = (result.tileY - tileYMin) * 256;
+      mosaicCtx.drawImage(result.img, drawX, drawY, 256, 256);
+    }
+
+    const sourceX = (corners[0].x - tileXMin) * 256;
+    const sourceY = (corners[0].y - tileYMin) * 256;
+    const sourceWidth = (corners[1].x - corners[0].x) * 256;
+    const sourceHeight = (corners[2].y - corners[0].y) * 256;
+
+    this.mapMosaicCanvas = mosaicCanvas;
+    this.mapSourceRect = {
+      x: Math.max(0, sourceX),
+      y: Math.max(0, sourceY),
+      width: Math.max(1, Math.min(mosaicCanvas.width, sourceWidth)),
+      height: Math.max(1, Math.min(mosaicCanvas.height, sourceHeight))
+    };
+
+    if (this.renderedCanvases.length > 0) {
+      this.updateDisplay();
+    }
+  }
+}
+
+customElements.define('bright-sky-radar', BrightSkyRadar);
+
+export default BrightSkyRadar;
+
+  </script>
+</head>
+
+<body>
+  <div id="controls">
+    <label>Lat: <input id="lat-input" type="number" step="0.01" value="48.8"></label>
+    <label>Lon: <input id="lon-input" type="number" step="0.01" value="9.06"></label>
+    <label>Dist (m): <input id="dist-input" type="number" step="100" value="100000"></label>
+    <label>Size (px): <input id="size-input" type="number" step="10" value="512"></label>
+    <button id="apply-btn">Apply</button>
+  </div>
+
+
+  <bright-sky-radar size="512" lat="48.8" lon="9.06" dist="100000"></bright-sky-radar>
+
+  <script>
+    (function () {
+      const radar = document.querySelector('bright-sky-radar');
+      const latEl = document.getElementById('lat-input');
+      const lonEl = document.getElementById('lon-input');
+      const distEl = document.getElementById('dist-input');
+      const sizeEl = document.getElementById('size-input');
+
+      function apply() {
+        if (!radar) return;
+        radar.setAttribute('lat', latEl.value);
+        radar.setAttribute('lon', lonEl.value);
+        radar.setAttribute('dist', distEl.value);
+        radar.setAttribute('size', sizeEl.value);
+      }
+
+      document.getElementById('apply-btn').addEventListener('click', apply);
+    })();
+  </script>
+</body>
+
+</html>
