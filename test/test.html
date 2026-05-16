@@ -29,9 +29,10 @@ class BrightSkyRadar extends HTMLElement {
 
   constructor() {
     super();
-    this.allRadarData = [];
-    this.renderedCanvases = [];
-    this.timestamps = [];
+    this.initialized = false;
+    this.radarData = [];
+    this.radarCanvases = [];
+    this.radarTimestamps = [];
     this.currentIndex = 0;
     this.isAnimating = false;
     this.animationFrameId = null;
@@ -50,7 +51,9 @@ class BrightSkyRadar extends HTMLElement {
   }
 
   connectedCallback() {
-    this.render();
+    if (!this.initialized) {
+      this.render();
+    }
     this.fetchRadarData();
     this.startRefresh();
   }
@@ -61,6 +64,9 @@ class BrightSkyRadar extends HTMLElement {
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
+    if (!this.initialized) {
+      this.render();
+    }
     if (oldValue === newValue) {
       return;
     }
@@ -115,32 +121,38 @@ class BrightSkyRadar extends HTMLElement {
     container.appendChild(this.canvas);
     this.appendChild(container);
     this.ctx = this.canvas.getContext('2d');
+    this.initialized = true;
   }
 
   getColor(value) {
-    if (value === 0) return '#ffffff';
-    if (value < 10) return '#e0f0ff';
-    if (value < 50) return '#90d0ff';
-    if (value < 100) return '#0080ff';
-    if (value < 200) return '#0040ff';
-    if (value < 500) return '#8000ff';
-    return '#ff0000';
-  }
+    const stops = [
+      { value: 0, rgb: { r: 0, g: 255, b: 0 } },
+      { value: 100, rgb: { r: 0, g: 0, b: 255 } },
+      { value: 200, rgb: { r: 255, g: 0, b: 0 } }
+    ];
 
-  hexToRgb(hex) {
-    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-    if (!result) {
-      return { r: 255, g: 255, b: 255 };
+    if (!Number.isFinite(value) || value <= stops[0].value) {
+      return stops[0].rgb;
     }
 
-    return {
-      r: parseInt(result[1], 16),
-      g: parseInt(result[2], 16),
-      b: parseInt(result[3], 16)
-    };
+    for (let i = 1; i < stops.length; i++) {
+      const from = stops[i - 1];
+      const to = stops[i];
+      if (value <= to.value) {
+        const t = (value - from.value) / (to.value - from.value);
+        const clamped = Math.max(0, Math.min(1, t));
+        return {
+          r: Math.round(from.rgb.r + (to.rgb.r - from.rgb.r) * clamped),
+          g: Math.round(from.rgb.g + (to.rgb.g - from.rgb.g) * clamped),
+          b: Math.round(from.rgb.b + (to.rgb.b - from.rgb.b) * clamped)
+        };
+      }
+    }
+
+    return stops[stops.length - 1].rgb;
   }
 
-  renderRadarToCanvas(data) {
+  renderRadarCanvas(data) {
     const tempCanvas = document.createElement('canvas');
     const height = data.length;
     const width = data[0].length;
@@ -154,8 +166,7 @@ class BrightSkyRadar extends HTMLElement {
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const value = data[y][x];
-        const color = this.getColor(value);
-        const rgb = this.hexToRgb(color);
+        const rgb = this.getColor(value);
         const idx = (y * width + x) * 4;
         pixelData[idx] = rgb.r;
         pixelData[idx + 1] = rgb.g;
@@ -191,6 +202,8 @@ class BrightSkyRadar extends HTMLElement {
       const lat = this.getAttribute('lat');
       const lon = this.getAttribute('lon');
       const dist = this.getAttribute('dist');
+      this.loading.textContent = 'Rendering radar data...';
+      this.loading.style.display = 'block';
 
       const response = await fetch(`https://api.brightsky.dev/radar?lat=${lat}&lon=${lon}&distance=${dist}&format=plain`);
       if (!response.ok) {
@@ -202,38 +215,35 @@ class BrightSkyRadar extends HTMLElement {
       if (radar.length === 0) {
         throw new Error('No radar data returned');
       }
+      this.radarData = radar;
 
-      this.allRadarData = radar;
-      this.currentIndex = 0;
-      this.renderedCanvases = [];
-      this.timestamps = [];
-      this.loading.textContent = 'Rendering radar data...';
-      this.loading.style.display = 'block';
-
-      for (let i = 0; i < this.allRadarData.length; i++) {
-        const radarRecord = this.allRadarData[i];
+      this.radarCanvases = [];
+      this.radarTimestamps = [];
+      for (let i = 0; i < this.radarData.length; i++) {
+        const radarRecord = this.radarData[i];
         if (!Array.isArray(radarRecord.precipitation_5)) {
           continue;
         }
 
-        this.renderedCanvases.push(this.renderRadarToCanvas(radarRecord.precipitation_5));
-        this.timestamps.push(new Date(radarRecord.timestamp).toLocaleString());
+        this.radarCanvases.push(this.renderRadarCanvas(radarRecord.precipitation_5));
+        this.radarTimestamps.push(new Date(radarRecord.timestamp).toLocaleString());
       }
 
-      if (this.renderedCanvases.length === 0) {
+      if (this.radarCanvases.length === 0) {
         throw new Error('No valid precipitation data found');
       }
 
       this.loading.style.display = 'none';
-      const firstFrame = this.renderedCanvases[0];
-      const distMeters = Number(dist);
-      this.currentViewportBounds = Number.isFinite(distMeters) && distMeters > 0
-        ? this.buildViewportBoundsFromDistance(Number(lat), Number(lon), distMeters)
-        : this.buildViewportBounds(Number(lat), Number(lon), firstFrame.height, firstFrame.width);
-      await this.loadMapTilesForBounds(this.currentViewportBounds, this.mapZoom);
-      this.updateDisplay();
+      // const firstFrame = this.renderedCanvases[0];
+      // const distMeters = Number(dist);
+      // this.currentViewportBounds = Number.isFinite(distMeters) && distMeters > 0
+      //   ? this.buildViewportBoundsFromDistance(Number(lat), Number(lon), distMeters)
+      //   : this.buildViewportBounds(Number(lat), Number(lon), firstFrame.height, firstFrame.width);
+      // await this.loadMapTilesForBounds(this.currentViewportBounds, this.mapZoom);
+      // this.updateDisplay();
       this.startAnimation();
-    } catch (error) {
+    }
+    catch (error) {
       this.stopAnimation();
       this.loading.style.display = 'block';
       this.loading.textContent = `Error loading data: ${error.message}`;
@@ -243,11 +253,11 @@ class BrightSkyRadar extends HTMLElement {
   }
 
   updateDisplay() {
-    if (this.renderedCanvases.length === 0 || !this.ctx) {
+    if (this.radarCanvases.length === 0 || !this.ctx) {
       return;
     }
 
-    this.timeInfo.textContent = `Record ${String(this.currentIndex + 1).padStart(2, '0')} of ${this.renderedCanvases.length}: ${this.timestamps[this.currentIndex]}`;
+    this.timeInfo.textContent = `Record ${String(this.currentIndex + 1).padStart(2, '0')} of ${this.radarCanvases.length}: ${this.radarTimestamps[this.currentIndex]}`;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.mapMosaicCanvas && this.mapSourceRect) {
       this.ctx.drawImage(
@@ -262,14 +272,14 @@ class BrightSkyRadar extends HTMLElement {
         this.canvas.height
       );
     }
-    const sourceCanvas = this.renderedCanvases[this.currentIndex];
+    const sourceCanvas = this.radarCanvases[this.currentIndex];
     this.ctx.globalAlpha = 0.75;
     this.ctx.drawImage(sourceCanvas, 0, 0, this.canvas.width, this.canvas.height);
     this.ctx.globalAlpha = 1;
   }
 
   startAnimation() {
-    if (this.isAnimating || this.renderedCanvases.length === 0) {
+    if (this.isAnimating || this.radarCanvases.length === 0) {
       return;
     }
     this.isAnimating = true;
@@ -300,12 +310,12 @@ class BrightSkyRadar extends HTMLElement {
   }
 
   animate() {
-    if (!this.isAnimating || this.renderedCanvases.length === 0) {
+    if (!this.isAnimating || this.radarCanvases.length === 0) {
       return;
     }
 
     this.currentIndex++;
-    if (this.currentIndex >= this.renderedCanvases.length) {
+    if (this.currentIndex >= this.radarCanvases.length) {
       this.currentIndex = 0;
     }
 
@@ -433,7 +443,7 @@ class BrightSkyRadar extends HTMLElement {
       height: Math.max(1, Math.min(mosaicCanvas.height, sourceHeight))
     };
 
-    if (this.renderedCanvases.length > 0) {
+    if (this.radarCanvases.length > 0) {
       this.updateDisplay();
     }
   }
