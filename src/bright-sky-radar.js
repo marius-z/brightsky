@@ -149,6 +149,14 @@ class BrightSkyRadar extends HTMLElement {
     centerImgData.data[3] = 255;
     tempCtx.putImageData(centerImgData, centerX, centerY);
 
+    // Draw 50km radius circle
+    const radiusPixels = 50;
+    tempCtx.strokeStyle = 'rgba(255, 0, 0, 0.5)';
+    tempCtx.lineWidth = 2;
+    tempCtx.beginPath();
+    tempCtx.arc(centerX, centerY, radiusPixels, 0, 2 * Math.PI);
+    tempCtx.stroke();
+
     return tempCanvas;
   }
 

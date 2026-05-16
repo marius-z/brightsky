@@ -4,6 +4,9 @@ A Web Component that fetches and displays BrightSky radar precipitation data as 
 `<bright-sky-radar lat="48.8" lon="9.08" dist="100000" size="512"></bright-sky-radar>`
 ```
 
+## Disclaimer
+Component was built in a hurry, mainly by AI and still needs to be cleaned up.
+
 ## test build
 
 ```bash
