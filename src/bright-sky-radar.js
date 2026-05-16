@@ -4,6 +4,7 @@ class BrightSkyRadar extends HTMLElement {
   constructor() {
     super();
     this.initialized = false;
+    this.connected = false;
     this.radarData = [];
     this.radarCanvases = [];
     this.radarTimestamps = [];
@@ -28,11 +29,13 @@ class BrightSkyRadar extends HTMLElement {
     if (!this.initialized) {
       this.render();
     }
+    this.connected = true;
     this.fetchRadarData();
     this.startRefresh();
   }
 
   disconnectedCallback() {
+    this.connected = false;
     this.stopAnimation();
     this.stopRefresh();
   }
@@ -126,10 +129,10 @@ class BrightSkyRadar extends HTMLElement {
     return stops[stops.length - 1].rgb;
   }
 
-  renderRadarCanvas(data) {
+  renderRadarCanvas(precipitationData) {
     const tempCanvas = document.createElement('canvas');
-    const height = data.length;
-    const width = data[0].length;
+    const height = precipitationData.length;
+    const width = precipitationData[0].length;
     tempCanvas.width = width;
     tempCanvas.height = height;
 
@@ -137,33 +140,39 @@ class BrightSkyRadar extends HTMLElement {
     const imgData = tempCtx.createImageData(width, height);
     const pixelData = imgData.data;
 
+    // Percipitation
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const value = data[y][x];
-        const rgb = this.getColor(value);
+        const precipitation = precipitationData[y][x];
+        const rgb = this.getColor(precipitation);
         const idx = (y * width + x) * 4;
         pixelData[idx] = rgb.r;
         pixelData[idx + 1] = rgb.g;
         pixelData[idx + 2] = rgb.b;
-        pixelData[idx + 3] = value === 0 ? 0 : 255;
+        pixelData[idx + 3] = precipitation === 0 ? 0 : 255;
       }
     }
-
     tempCtx.putImageData(imgData, 0, 0);
 
-    const centerX = Math.floor((width / 2) - 1);
-    const centerY = Math.floor((height / 2) - 1);
-    const centerImgData = tempCtx.createImageData(3, 3);
-    centerImgData.data[0] = 255;
-    centerImgData.data[1] = 0;
-    centerImgData.data[2] = 0;
-    centerImgData.data[3] = 255;
-    tempCtx.putImageData(centerImgData, centerX, centerY);
+    // Central marker
+    const centerX = Math.floor(width / 2);
+    const centerY = Math.floor(height / 2);
+    const centerSize = 3;
+    const centerOffset = Math.floor(centerSize / 2);
+    const centerImgData = tempCtx.createImageData(centerSize, centerSize);
+    const centerImgPixels = centerImgData.data.length / 4;
+    for (let i = 0; i < centerImgPixels; i++) {
+      centerImgData.data[i * 4] = 255;
+      centerImgData.data[i * 4 + 1] = 0;
+      centerImgData.data[i * 4 + 2] = 0;
+      centerImgData.data[i * 4 + 3] = 255;
+    }
+    tempCtx.putImageData(centerImgData, centerX - centerOffset, centerY - centerOffset);
 
-    // Draw 50km radius circle
+    // 50km circle
     const radiusPixels = 50;
-    tempCtx.strokeStyle = 'rgba(255, 0, 0, 0.5)';
-    tempCtx.lineWidth = 2;
+    tempCtx.strokeStyle = 'rgba(255, 0, 0, 1)';
+    tempCtx.lineWidth = 1;
     tempCtx.beginPath();
     tempCtx.arc(centerX, centerY, radiusPixels, 0, 2 * Math.PI);
     tempCtx.stroke();
@@ -172,6 +181,9 @@ class BrightSkyRadar extends HTMLElement {
   }
 
   async fetchRadarData() {
+    if (!this.connected) {
+      return;
+    }
     try {
       const lat = this.getAttribute('lat');
       const lon = this.getAttribute('lon');
