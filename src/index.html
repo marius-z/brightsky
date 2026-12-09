@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>BrightSkyRadar Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      margin: 0
+    }
+
+    #controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      background: #f7f7f7;
+      border-bottom: 1px solid #e0e0e0
+    }
+
+    .bright-sky-radar-container {
+      background-color: rgba(128, 128, 128, 0.1)
+    }
+  </style>
+  <script type="module" src="./bright-sky-radar.js"></script>
+</head>
+
+<body>
+  <div id="controls">
+    <label>Lat: <input id="lat-input" type="number" step="0.01" value="48.8"></label>
+    <label>Lon: <input id="lon-input" type="number" step="0.01" value="9.06"></label>
+    <label>Dist (m): <input id="dist-input" type="number" step="1000" value="100000"></label>
+    <label>Size (px): <input id="size-input" type="number" step="10" value="512"></label>
+    <button id="apply-btn">Apply</button>
+  </div>
+
+  <bright-sky-radar size="512" lat="48.8" lon="9.06" dist="100000"></bright-sky-radar>
+
+  <script>
+    (function () {
+      const radar = document.querySelector('bright-sky-radar');
+      const latEl = document.getElementById('lat-input');
+      const lonEl = document.getElementById('lon-input');
+      const distEl = document.getElementById('dist-input');
+      const sizeEl = document.getElementById('size-input');
+
+      function apply() {
+        if (!radar) return;
+        radar.setAttribute('lat', latEl.value);
+        radar.setAttribute('lon', lonEl.value);
+        radar.setAttribute('dist', distEl.value);
+        radar.setAttribute('size', sizeEl.value);
+      }
+
+      document.getElementById('apply-btn').addEventListener('click', apply);
+    })();
+  </script>
+</body>
+
+</html>

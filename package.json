@@ -5,6 +5,6 @@
   "scripts": {
     "clean": "node scripts/clean.js",
     "build": "node scripts/build.js",
-    "test": "npm run clean && npm run build"
+    "serve": "node scripts/serve.js"
   }
 }
