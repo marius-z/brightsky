@@ -1,15 +1,17 @@
 # BrightSkyRadar
-A Web Component that fetches and displays [BrightSky](https://brightsky.dev/) radar precipitation data. (Germany only)
+A web component that fetches and displays [BrightSky](https://brightsky.dev/) radar precipitation data for Germany.
 
-![WebApp](doc/example.png)
+![BrightSky web component example](doc/example.png)
+
+Disclaimer: The example latitude and longitude do not represent the developer’s actual location.
 
 ## Features
 
-- The component fetches radar data from `https://api.brightsky.dev/radar`, renders data to canvases and creates an animation.
+- It fetches radar data from the BrightSky radar API, renders frames on canvas elements, and creates an animation.
 - Initial fetch loads one hour of history and one hour of forecast data.
-- Incremental fetches load only load most recent data frame and new forecast.
-- Incremental fetches triggered every 5 minutes.
-- Interactive frame timeline, play/pause controls.
+- Incremental fetches load only the most recent data frame and updated forecast.
+- Incremental fetches are triggered every five minutes.
+- Provides an interactive frame timeline and play/pause controls.
 
 ## Build
 
@@ -17,38 +19,38 @@ A Web Component that fetches and displays [BrightSky](https://brightsky.dev/) ra
 npm run build
 ```
 
-- creates the `dist` folder containing
+- This creates a `dist` folder containing:
 - `brightsky-radar.js`
 - `inline.html`
 - `index.html`
 
-### Standalone html (inline.html)
+### Standalone HTML (inline.html)
 
 - Open `inline.html` in a browser. 
 - Copy and run anywhere
 
-### Webserver html (index.html)
+### Webserver HTML (index.html)
 
-- Webserver serves `index.html` and `brightsky-radar.js`
+- The web server serves `index.html` and `brightsky-radar.js`
 ```bash
 npm run serve
 ```
-- Open the address printed to console (e.g. `Server running at http://localhost:8003`)
+- Open the address printed to the terminal (e.g. `Server running at http://localhost:8003`)
 
 ### Include into your webpage
 
 - Copy `brightsky-radar.js` to your project
-- Add the script file
+- Include the component using a module script
 ```html
   <script type="module" src="./brightsky-radar.js"></script>
 ```
 
-- Add the element to your page
+- Add the custom element to the page
 ```html
   <brightsky-radar lat="48.8" lon="9.06" dist="100000" size="512"></brightsky-radar>
 ```
 
-## BrightSkyRadar Element/Class overview:
+## BrightSkyRadar element overview
 
 ### Public attributes
 
@@ -59,7 +61,9 @@ npm run serve
 | `dist` | Yes | Distance/radius in meters |
 | `size` | No | Maximum square canvas size in pixels; defaults to 800 |
 
+Size is also constrained by the elements available width.
 
-## TODOs:
+
+## Roadmap:
 - include osm background & cache from ts version
 - improve layouting / remove size attribute
