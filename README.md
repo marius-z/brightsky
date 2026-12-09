@@ -1,51 +1,65 @@
 # BrightSkyRadar
-A Web Component that fetches and displays BrightSky radar precipitation data as an animated overlay on OpenStreetMap tiles.
-```js
-`<bright-sky-radar lat="48.8" lon="9.08" dist="100000" size="512"></bright-sky-radar>`
-```
+A Web Component that fetches and displays [BrightSky](https://brightsky.dev/) radar precipitation data. (Germany only)
 
-## Disclaimer
-Component was built in a hurry, mainly by AI and still needs to be cleaned up.
+![WebApp](doc/example.png)
 
-## test build
+## Features
+
+- The component fetches radar data from `https://api.brightsky.dev/radar`, renders data to canvases and creates an animation.
+- Initial fetch loads one hour of history and one hour of forecast data.
+- Incremental fetches load only load most recent data frame and new forecast.
+- Incremental fetches triggered every 5 minutes.
+- Interactive frame timeline, play/pause controls.
+
+## Build
 
 ```bash
-npm run test
+npm run build
 ```
 
-- Run to build  `test/test.html`.
-- Open `test/test.html` in a browser to view the `bright-sky-radar` component.
+- creates the `dist` folder containing
+- `brightsky-radar.js`
+- `inline.html`
+- `index.html`
 
-Notes:
-- The component fetches data from `https://api.brightsky.dev/radar` and map tiles from `https://tile.openstreetmap.org/`.
-- Network access is required to load radar data and map tiles.
+### Standalone html (inline.html)
 
-## usage
+- Open `inline.html` in a browser. 
+- Copy and run anywhere
 
-- Include `src/bright-sky-radar.js`
-- Add the element to your page: `<bright-sky-radar lat="48.8" lon="9.06" dist="100000" size="512"></bright-sky-radar>`.
+### Webserver html (index.html)
 
-## BrightSkyRadar Class overview:
+- Webserver serves `index.html` and `brightsky-radar.js`
+```bash
+npm run serve
+```
+- Open the address printed to console (e.g. `Server running at http://localhost:8003`)
 
-### Methods overview
+### Include into your webpage
 
-- `constructor()` : initializes internal state and member variables.
-- `connectedCallback()` : renders the component, starts fetching data and starts the refresh timer.
-- `disconnectedCallback()` : stops animation and refresh timers when element is removed.
-- `attributeChangedCallback(name, oldValue, newValue)` : responds to `lat`, `lon`, `dist`, and `size` changes.
-- `render()` : creates DOM elements (container, loading, timeInfo, canvas) and assigns them to members.
-- `fetchRadarData()` : downloads radar JSON from BrightSky, processes frames, prepares canvases and timestamps, loads map tiles, and starts animation.
-- `renderRadarToCanvas(data)` : renders a 2D precipitation array to an offscreen canvas and returns it.
-- `updateDisplay()` : draws the map mosaic and current radar frame onto the visible canvas and updates the time label.
-- `startAnimation()` / `stopAnimation()` : control playback of radar frames; `animate()` advances frames on a timer.
-- `startRefresh(intervalMs)` / `stopRefresh()` : start/stop the periodic data refresh interval (default 5 minutes).
-- `loadMapTilesForBounds(bounds, zoom)` : downloads required OSM tiles, composes a mosaic canvas, and computes a source rectangle for cropping.
-- `loadTileImage(zoom, tileX, tileY)` : helper that returns a Promise resolving to an Image or null for missing tiles.
-- Tile/projection helpers: `lonToTileX(lon, zoom)`, `latToTileY(lat, zoom)`, `buildViewportBounds(...)`, and `buildViewportBoundsFromDistance(...)`.
+- Copy `brightsky-radar.js` to your project
+- Add the script file
+```html
+  <script type="module" src="./brightsky-radar.js"></script>
+```
 
-These methods expose a compact API for embedding and controlling the `bright-sky-radar` Web Component in pages.
+- Add the element to your page
+```html
+  <brightsky-radar lat="48.8" lon="9.06" dist="100000" size="512"></brightsky-radar>
+```
+
+## BrightSkyRadar Element/Class overview:
+
+### Public attributes
+
+| Attribute | Required | Description |
+|---|---:|---|
+| `lat` | Yes | Latitude |
+| `lon` | Yes | Longitude |
+| `dist` | Yes | Distance/radius in meters |
+| `size` | No | Maximum square canvas size in pixels; defaults to 800 |
+
 
 ## TODOs:
-- clean up slop / validity checks etc
-- cache openstreetmap tiles
-- ensure openstreetmap TOS / referer etc correct 
+- include osm background & cache from ts version
+- improve layouting / remove size attribute

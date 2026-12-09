@@ -5,10 +5,10 @@ const path = require('path');
 const PORT = 8003;
 
 const server = http.createServer((req, res) => {
-  const srcDir = path.join(__dirname, '..', 'src');
-  let filePath = path.join(srcDir, req.url === '/' ? '/index.html' : req.url);
+  const distDir = path.join(__dirname, '..', 'dist');
+  let filePath = path.join(distDir, req.url === '/' ? '/index.html' : req.url);
 
-  if (!filePath.startsWith(srcDir)) {
+  if (!filePath.startsWith(distDir)) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('Forbidden');
     return;

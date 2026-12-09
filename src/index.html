@@ -7,7 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body {
-      margin: 0
+      margin: 0;
+      max-width: 100vh;
+      max-height: 100vw;
     }
 
     #controls {
@@ -19,11 +21,11 @@
       border-bottom: 1px solid #e0e0e0
     }
 
-    .bright-sky-radar-container {
+    .brightsky-radar-container {
       background-color: rgba(128, 128, 128, 0.1)
     }
   </style>
-  <script type="module" src="./bright-sky-radar.js"></script>
+  <script type="module" src="./brightsky-radar.js"></script>
 </head>
 
 <body>
@@ -35,11 +37,11 @@
     <button id="apply-btn">Apply</button>
   </div>
 
-  <bright-sky-radar size="512" lat="48.8" lon="9.06" dist="100000"></bright-sky-radar>
+  <brightsky-radar size="512" lat="48.8" lon="9.06" dist="100000"></brightsky-radar>
 
   <script>
     (function () {
-      const radar = document.querySelector('bright-sky-radar');
+      const radar = document.querySelector('brightsky-radar');
       const latEl = document.getElementById('lat-input');
       const lonEl = document.getElementById('lon-input');
       const distEl = document.getElementById('dist-input');

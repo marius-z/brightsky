@@ -1,9 +1,8 @@
 {
-  "name": "bright-sky-radar",
-  "version": "0.1.0",
+  "name": "brightsky-radar",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
-    "clean": "node scripts/clean.js",
     "build": "node scripts/build.js",
     "serve": "node scripts/serve.js"
   }
