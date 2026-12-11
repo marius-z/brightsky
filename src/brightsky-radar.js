@@ -451,6 +451,11 @@ export class BrightSkyRadar extends HTMLElement {
     tempCtx.beginPath();
     tempCtx.arc(centerX, centerY, radiusPixels, 0, 2 * Math.PI);
     tempCtx.stroke();
+    tempCtx.fillStyle = 'rgba(255, 0, 0, 1)';
+    tempCtx.font = '8px sans-serif';
+    tempCtx.textAlign = 'center';
+    tempCtx.textBaseline = 'bottom';
+    tempCtx.fillText('50 km', centerX, centerY - radiusPixels);
 
     const dateLabel = precipitationDate
       ? precipitationDate.toLocaleString('de-de', { timeStyle: 'short' })
