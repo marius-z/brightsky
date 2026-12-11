@@ -36,6 +36,8 @@ npm run build
 npm run serve
 ```
 - Open the address printed to the terminal (e.g. `Server running at http://localhost:8003`)
+- Use **Build HTML** to download a standalone `brightsky-radar.html` file.
+- The downloaded file includes the HTML component implementation dispays it using the selected latitude, longitude, distance, and size values; it does not require `brightsky-radar.js` or the repository's other files.
 
 ### Include into your webpage
 
