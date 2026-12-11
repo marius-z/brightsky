@@ -388,8 +388,8 @@ export class BrightSkyRadar extends HTMLElement {
 
   renderRadarCanvas(precipitationData, precipitationDate = null) {
     if (!Array.isArray(precipitationData) ||
-        precipitationData.length === 0 ||
-        !Array.isArray(precipitationData[0])) {
+      precipitationData.length === 0 ||
+      !Array.isArray(precipitationData[0])) {
       throw new Error('Invalid precipitation data');
     }
 
@@ -411,7 +411,7 @@ export class BrightSkyRadar extends HTMLElement {
     const alphaMinValue = 96;
     const alphaMaxValue = 255;
 
-    // Percipitation
+    // Precipitation
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const precipitation = precipitationData[y][x];
@@ -456,30 +456,30 @@ export class BrightSkyRadar extends HTMLElement {
       ? precipitationDate.toLocaleString('de-de', { timeStyle: 'short' })
       : null;
     if (dateLabel) {
-      const fontSize = Math.max(12, Math.floor(width * 0.02));
-      const topPadding = Math.max(6, Math.floor(fontSize * 0.3));
+      const labelFontSize = Math.max(12, Math.floor(width * 0.02));
+      const labelFontPadding = Math.floor(labelFontSize * 0.2);
 
-      tempCtx.font = `bold ${fontSize}px sans-serif`;
+      tempCtx.font = `bold ${labelFontSize}px sans-serif`;
       tempCtx.textAlign = 'center';
       tempCtx.textBaseline = 'top';
 
       const metrics = tempCtx.measureText(dateLabel);
       const labelWidth = metrics.width;
-      const labelHeight = fontSize;
-      const backgroundWidth = Math.min(width, Math.ceil(labelWidth + topPadding * 2));
-      const backgroundHeight = Math.min(height, Math.ceil(labelHeight + topPadding * 1.5));
-      const backgroundX = Math.max(0, Math.floor((width - backgroundWidth) / 2));
+      const labelHeight = labelFontSize;
+      const labelBackgroundWidth = Math.ceil(labelWidth + labelFontPadding);
+      const labelBackgroundHeight = Math.ceil(labelHeight + labelFontPadding);
+      const labelBackgroundX = Math.floor((width - labelBackgroundWidth) / 2);
 
       tempCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      tempCtx.fillRect(backgroundX, 0, backgroundWidth, backgroundHeight);
+      tempCtx.fillRect(labelBackgroundX, 0, labelBackgroundWidth, labelBackgroundHeight);
       tempCtx.fillStyle = '#000';
-      tempCtx.fillText(dateLabel, Math.floor(width / 2), topPadding / 2);
+      tempCtx.fillText(dateLabel, Math.floor(width / 2), labelFontPadding);
     }
 
     return tempCanvas;
   }
 
-  async fetchRadarJson(requestStart, requestEnd) {
+  async fetchRadarJson(requestStart, requestEnd, signal = undefined) {
     if (this.lat === null || this.lon === null || this.dist === null) {
       throw new Error('Radar location attributes are missing');
     }
@@ -493,7 +493,7 @@ export class BrightSkyRadar extends HTMLElement {
       last_date: requestEnd.toISOString()
     });
 
-    const response = await fetch(`https://api.brightsky.dev/radar?${params.toString()}`);
+    const response = await fetch(`https://api.brightsky.dev/radar?${params.toString()}`, { signal });
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
@@ -579,14 +579,20 @@ export class BrightSkyRadar extends HTMLElement {
 
   async fetchData() {
     if (!this.connected ||
-        this.lat === null ||
-        this.lon === null ||
-        this.dist === null ||
-        !Number.isFinite(this.lat) ||
-        !Number.isFinite(this.lon) ||
-        !Number.isFinite(this.dist)) {
+      this.lat === null ||
+      this.lon === null ||
+      this.dist === null ||
+      !Number.isFinite(this.lat) ||
+      !Number.isFinite(this.lon) ||
+      !Number.isFinite(this.dist)) {
       return;
     }
+
+    this.fetchAbortController?.abort();
+    const abortController = new AbortController();
+    this.fetchAbortController = abortController;
+    const requestId = (this.fetchRequestId = (this.fetchRequestId ?? 0) + 1);
+    const isStale = () => !this.connected || requestId !== this.fetchRequestId;
 
     try {
       this.setStatus('Rendering radar data...');
@@ -606,10 +612,13 @@ export class BrightSkyRadar extends HTMLElement {
         requestStart = new Date(this.currentDate.getTime() + BrightSkyRadar.MIN_REFRESH_INTERVAL_MS);
       }
 
-      const radarData = await this.fetchRadarJson(requestStart, newEndDate);
+      const radarData = await this.fetchRadarJson(requestStart, newEndDate, abortController.signal);
+      if (isStale()) {
+        return;
+      }
       if (!radarData ||
-          !Array.isArray(radarData.radar) ||
-          radarData.radar.length === 0) {
+        !Array.isArray(radarData.radar) ||
+        radarData.radar.length === 0) {
         throw new Error('Radar data is empty or invalid');
       }
       this.handleRadarData(radarData, newStartDate);
@@ -635,6 +644,9 @@ export class BrightSkyRadar extends HTMLElement {
       this.updateControlsState();
     }
     catch (error) {
+      if (isStale() || (error && typeof error === 'object' && error?.name === 'AbortError')) {
+        return;
+      }
       this.stopAnimation();
       this.setStatus(`Error loading data: ${error instanceof Error ? error.message : 'Unknown error'}`);
       this.timeLabel.textContent = 'Unable to display radar data';
@@ -665,7 +677,7 @@ export class BrightSkyRadar extends HTMLElement {
     const currentIndexLabel = String(this.currentIndex + 1).padStart(2, '0');
     this.timeLabel.textContent =
       `${currentIndexLabel}/${this.radarCanvases.length} - ` +
-      radarCanvas.date.toLocaleString('de-de', { timeStyle: 'short' });
+      radarCanvas.date.toLocaleString('de-DE', { timeStyle: 'short' });
     this.frameSlider.value = String(this.currentIndex);
     this.frameSlider.setAttribute('aria-valuetext', `${currentIndexLabel} of ${this.radarCanvases.length}`);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -674,8 +686,8 @@ export class BrightSkyRadar extends HTMLElement {
 
   startAnimation() {
     if (this.animating ||
-        this.radarCanvases.length === 0 ||
-        this.userPausedAnimation) {
+      this.radarCanvases.length === 0 ||
+      this.userPausedAnimation) {
       return;
     }
     this.animating = true;
