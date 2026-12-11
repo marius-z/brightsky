@@ -3,9 +3,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = 8003;
+const distDir = path.join(__dirname, '..', 'dist');
 
 const server = http.createServer((req, res) => {
-  const distDir = path.join(__dirname, '..', 'dist');
   let filePath = path.join(distDir, req.url === '/' ? '/index.html' : req.url);
 
   if (!filePath.startsWith(distDir)) {
@@ -42,5 +42,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
-  console.log(`Serving files from: ${path.join(__dirname, '..', 'src')}\n`);
+  console.log(`Serving files from: ${distDir}\n`);
 });
