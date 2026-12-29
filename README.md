@@ -62,10 +62,10 @@ npm run serve
 | `lon` | Yes | Longitude |
 | `dist` | Yes | Distance/radius in meters |
 | `size` | No | Maximum square canvas size in pixels; defaults to 800 |
+| `background-src` | No | Image data URL or URL drawn behind the radar canvas |
 
 Size is also constrained by the elements available width.
 
 
 ## Roadmap:
-- include osm background & cache from ts version
 - improve layouting / remove size attribute

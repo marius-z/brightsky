@@ -1,6 +1,6 @@
 export class BrightSkyRadar extends HTMLElement {
   static TAG = 'brightsky-radar';
-  static observedAttributes = ['lat', 'lon', 'dist', 'size'];
+  static observedAttributes = ['lat', 'lon', 'dist', 'size', 'background-src'];
   static MIN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   static HISTORIC_OFFSET = 1 * 60 * 60 * 1000;
   static FORECAST_OFFSET = 1 * 60 * 60 * 1000;
@@ -29,6 +29,30 @@ export class BrightSkyRadar extends HTMLElement {
     this.playPauseButton = null;
     this.nowButton = null;
     this.userPausedAnimation = false;
+    this.backgroundSourceValue = null;
+    this.backgroundImage = null;
+    this.backgroundLoadId = 0;
+    Object.defineProperty(this, 'backgroundSrc', {
+      configurable: true,
+      enumerable: true,
+      get: () => this.backgroundSourceValue,
+      set: (value) => {
+        const source = typeof value === 'string' && value.trim()
+          ? value.trim()
+          : null;
+
+        if (source === this.backgroundSourceValue) {
+          return;
+        }
+
+        if (source) {
+          this.setAttribute('background-src', source);
+        }
+        else {
+          this.removeAttribute('background-src');
+        }
+      }
+    });
   }
 
   async connectedCallback() {
@@ -66,6 +90,9 @@ export class BrightSkyRadar extends HTMLElement {
       this.size = newValue !== null ? Number(newValue) : null;
       this.resizeCanvas();
     }
+    else if (name === 'background-src') {
+      this.setBackgroundSource(newValue);
+    }
 
     if (['lat', 'lon', 'dist'].includes(name)) {
       this.stopAnimation();
@@ -83,7 +110,6 @@ export class BrightSkyRadar extends HTMLElement {
     this.innerHTML = '';
 
     this.style.display = 'block';
-    this.style.width = '100%';
     this.style.boxSizing = 'border-box';
 
     const container = document.createElement('div');
@@ -193,9 +219,9 @@ export class BrightSkyRadar extends HTMLElement {
     this.canvas.style.imageRendering = 'pixelated';
 
     container.appendChild(this.statusLabel);
+    container.appendChild(this.canvas);
     container.appendChild(timeControlsRow);
     container.appendChild(sliderContainer);
-    container.appendChild(this.canvas);
     this.appendChild(container);
     this.ctx = this.canvas.getContext('2d');
     this.updateControlsState();
@@ -330,6 +356,65 @@ export class BrightSkyRadar extends HTMLElement {
     if (this.radarCanvases.length > 0) {
       this.updateDisplay();
     }
+  }
+
+  get backgroundSrc() {
+    return this.backgroundSourceValue;
+  }
+
+  set backgroundSrc(value) {
+    const source = typeof value === 'string' && value.trim()
+      ? value.trim()
+      : null;
+
+    if (source === this.backgroundSourceValue) {
+      return;
+    }
+
+    if (source) {
+      this.setAttribute('background-src', source);
+    }
+    else {
+      this.removeAttribute('background-src');
+    }
+  }
+
+  setBackgroundSource(value) {
+    const source = typeof value === 'string' && value.trim()
+      ? value.trim()
+      : null;
+    const loadId = ++this.backgroundLoadId;
+
+    this.backgroundSourceValue = source;
+    this.backgroundImage = null;
+    this.updateDisplay();
+
+    if (!source) {
+      return;
+    }
+
+    const image = new Image();
+    image.onload = () => {
+      if (loadId !== this.backgroundLoadId ||
+        source !== this.backgroundSourceValue) {
+        return;
+      }
+
+      this.backgroundImage = image;
+      this.updateDisplay();
+    };
+    image.onerror = () => {
+      if (loadId !== this.backgroundLoadId ||
+        source !== this.backgroundSourceValue) {
+        return;
+      }
+
+      const error = new Error('Could not load radar background image.');
+      this.backgroundImage = null;
+      this.updateDisplay();
+      console.error(error);
+    };
+    image.src = source;
   }
 
   startObservingResize() {
@@ -686,6 +771,17 @@ export class BrightSkyRadar extends HTMLElement {
     this.frameSlider.value = String(this.currentIndex);
     this.frameSlider.setAttribute('aria-valuetext', `${currentIndexLabel} of ${this.radarCanvases.length}`);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    if (this.backgroundImage) {
+      this.ctx.drawImage(
+        this.backgroundImage,
+        0,
+        0,
+        this.canvas.width,
+        this.canvas.height
+      );
+    }
+
     this.ctx.drawImage(radarCanvas.canvas, 0, 0, this.canvas.width, this.canvas.height);
   }
 

@@ -8,8 +8,6 @@
   <style>
     body {
       margin: 0;
-      max-width: 100vh;
-      max-height: 100vw;
     }
 
     #controls {
@@ -26,8 +24,8 @@
       min-width: 90px;
     }
 
-    .brightsky-radar-container {
-      background-color: rgba(128, 128, 128, 0.1)
+    brightsky-radar {
+      width: min(100vw, calc(100vh - 10rem));
     }
 
     #build-status {
@@ -49,9 +47,8 @@
     <span id="build-status" role="status" aria-live="polite"></span>
   </div>
 
-  <brightsky-radar size="512" lat="48.78685" lon="9.0844127" dist="100000"></brightsky-radar>
   <div id="osm-status" style="margin: 0.75rem 1rem 0.5rem; text-align: center;"></div>
-  <img id="osm-image" alt="OSM background test" style="display: block; width: 100%; max-width: 512px; height: auto;">
+  <brightsky-radar size="512" lat="48.78685" lon="9.0844127" dist="100000"></brightsky-radar>
 
   <script>
     (function () {
@@ -64,7 +61,6 @@
       const buildButton = document.getElementById('build-html');
       const buildStatus = document.getElementById('build-status');
       const osmStatus = document.getElementById('osm-status');
-      const osmImage = document.getElementById('osm-image');
       const controlElements = [latEl, lonEl, distEl, sizeEl];
       let osmRequestId = 0;
 
@@ -93,6 +89,7 @@
 
         const requestId = ++osmRequestId;
         osmStatus.textContent = 'Loading OpenStreetMap background...';
+        radar.backgroundSrc = null;
 
         try {
           const { getOpenStreetMapBackground } = await import('./osm.js');
@@ -104,7 +101,7 @@
 
           if (requestId !== osmRequestId) return;
 
-          osmImage.src = imageUrl;
+          radar.backgroundSrc = imageUrl;
           osmStatus.textContent = '';
         }
         catch (error) {
@@ -160,27 +157,35 @@
           const dist = escapeHtmlAttribute(values.dist);
           const size = escapeHtmlAttribute(values.size);
 
+          const { getOpenStreetMapBackground } = await import('./osm.js');
+          const backgroundSrc = await getOpenStreetMapBackground(
+            values.lat,
+            values.lon,
+            values.dist
+          );
+          const escapedBackgroundSrc = escapeHtmlAttribute(backgroundSrc);
+
           const html = '<!DOCTYPE html>\n'
-            + '<html lang="en">\n\n'
+            + '<html lang="en">\n'
             + '<head>\n'
             + '  <meta charset="utf-8">\n'
             + '  <title>BrightSkyRadar</title>\n'
             + '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
             + '  <style>\n'
             + '    body {\n'
-            + '      margin: 0\n'
-            + '    }\n\n'
-            + '    .brightsky-radar-container {\n'
-            + '      background-color: rgba(128, 128, 128, 0.1)\n'
+            + '      margin: 0;\n'
+            + '    }\n'
+            + '    brightsky-radar {\n'
+            + '      width: min(100vw, calc(100vh - 5rem));\n'
             + '    }\n'
             + '  </style>\n'
             + '  <script type="module">\n'
             + componentSource
-            + '\n  </scr' + 'ipt>\n'
-            + '</head>\n\n'
+            + '\n  </' + 'script>\n'
+            + '</head>\n'
             + '<body>\n'
-            + '  <brightsky-radar lat="' + lat + '" lon="' + lon + '" dist="' + dist + '" size="' + size + '"></brightsky-radar>\n'
-            + '</body>\n\n'
+            + '  <brightsky-radar lat="' + lat + '" lon="' + lon + '" dist="' + dist + '" size="' + size + '" background-src="' + escapedBackgroundSrc + '"></brightsky-radar>\n'
+            + '</body>\n'
             + '</html>\n';
 
           const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
