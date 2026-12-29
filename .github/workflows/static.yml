@@ -32,11 +32,17 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Prepare website
+        run: |
+          mkdir -p wwwroot
+
+          cp src/index.html wwwroot/
+          cp src/brightsky-radar.js wwwroot/
+          cp src/osm.js wwwroot/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: 'website'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
