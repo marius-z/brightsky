@@ -7,6 +7,7 @@ async function build() {
   const distDir = path.join(rootDir, 'dist');
   
   const jsFileName = 'brightsky-radar.js';
+  const osmFileName = 'osm.js';
   const indexFileName = 'index.html';
   const inlineFileName = 'inline.html';
   const inlineTemplateFileName = 'inline-template.html';
@@ -29,6 +30,12 @@ async function build() {
   const distJsPath = path.join(distDir, jsFileName);
   await fs.copyFile(srcJsPath, distJsPath);
   console.log(`Copied ${srcJsPath} to ${distJsPath}`);
+
+  // copy osm.js
+  const srcOsmPath = path.join(srcDir, osmFileName);
+  const distOsmPath = path.join(distDir, osmFileName);
+  await fs.copyFile(srcOsmPath, distOsmPath);
+  console.log(`Copied ${srcOsmPath} to ${distOsmPath}`);
 
   // create inline.html
   const srcTemplatePath = path.join(srcDir, inlineTemplateFileName);

@@ -35,6 +35,7 @@
     }
   </style>
   <script type="module" src="./brightsky-radar.js"></script>
+  <script type="module" src="./osm.js"></script>
 </head>
 
 <body>
@@ -47,8 +48,10 @@
     <button id="build-html" type="button">Build HTML</button>
     <span id="build-status" role="status" aria-live="polite"></span>
   </div>
-  
+
   <brightsky-radar size="512" lat="48.78685" lon="9.0844127" dist="100000"></brightsky-radar>
+  <div id="osm-status" style="margin: 0.75rem 1rem 0.5rem; text-align: center;"></div>
+  <img id="osm-image" alt="OSM background test" style="display: block; width: 100%; max-width: 512px; height: auto;">
 
   <script>
     (function () {
@@ -60,7 +63,10 @@
       const applyButton = document.getElementById('apply-btn');
       const buildButton = document.getElementById('build-html');
       const buildStatus = document.getElementById('build-status');
+      const osmStatus = document.getElementById('osm-status');
+      const osmImage = document.getElementById('osm-image');
       const controlElements = [latEl, lonEl, distEl, sizeEl];
+      let osmRequestId = 0;
 
       function validateControls() {
         for (const control of controlElements) {
@@ -79,6 +85,35 @@
         radar.setAttribute('lon', lonEl.value);
         radar.setAttribute('dist', distEl.value);
         radar.setAttribute('size', sizeEl.value);
+        void updateOpenStreetMapPreview();
+      }
+
+      async function updateOpenStreetMapPreview() {
+        if (!validateControls()) return;
+
+        const requestId = ++osmRequestId;
+        osmStatus.textContent = 'Loading OpenStreetMap background...';
+
+        try {
+          const { getOpenStreetMapBackground } = await import('./osm.js');
+          const imageUrl = await getOpenStreetMapBackground(
+            Number(latEl.value),
+            Number(lonEl.value),
+            Number(distEl.value)
+          );
+
+          if (requestId !== osmRequestId) return;
+
+          osmImage.src = imageUrl;
+          osmStatus.textContent = '';
+        }
+        catch (error) {
+          if (requestId !== osmRequestId) return;
+          console.error(error);
+          osmStatus.textContent = error instanceof Error
+            ? error.message
+            : 'Could not load OpenStreetMap background.';
+        }
       }
 
       function escapeHtmlAttribute(value) {
@@ -173,6 +208,7 @@
 
       applyButton.addEventListener('click', apply);
       buildButton.addEventListener('click', buildHtml);
+      void updateOpenStreetMapPreview();
     })();
   </script>
 </body>
