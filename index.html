@@ -157,7 +157,6 @@
           const dist = escapeHtmlAttribute(values.dist);
           const size = escapeHtmlAttribute(values.size);
 
-          const { getOpenStreetMapBackground } = await import('./src/osm.js');
           const backgroundSrc = await getOpenStreetMapBackground(
             values.lat,
             values.lon,
