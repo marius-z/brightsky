@@ -41,6 +41,7 @@
     <label>Lon: <input id="lon-input" type="number" step="0.0000001" min="-180" max="180" value="9.0844127" required></label>
     <label>Dist (m): <input id="dist-input" type="number" step="1000" min="1000" max="1000000" value="100000" required></label>
     <label>Size (px): <input id="size-input" type="number" step="1" min="128" value="512" required></label>
+    <button id="geolocation-btn" type="button">Use location</button>
     <button id="apply-btn">Apply Preview values</button>
     <button id="build-html" type="button">Build HTML</button>
     <span id="build-status" role="status" aria-live="polite"></span>
@@ -56,6 +57,7 @@
       const lonEl = document.getElementById('lon-input');
       const distEl = document.getElementById('dist-input');
       const sizeEl = document.getElementById('size-input');
+      const geolocationButton = document.getElementById('geolocation-btn');
       const applyButton = document.getElementById('apply-btn');
       const buildButton = document.getElementById('build-html');
       const buildStatus = document.getElementById('build-status');
@@ -209,6 +211,43 @@
           buildButton.textContent = 'Build HTML';
         }
       }
+
+      geolocationButton.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          osmStatus.textContent = 'Geolocation is not supported by this browser.';
+          return;
+        }
+
+        geolocationButton.disabled = true;
+        geolocationButton.textContent = 'Locating...';
+
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            latEl.value = position.coords.latitude.toFixed(7);
+            lonEl.value = position.coords.longitude.toFixed(7);
+            apply();
+
+            geolocationButton.disabled = false;
+            geolocationButton.textContent = 'Use location';
+          },
+          (error) => {
+            const messages = {
+              1: 'Location permission was denied.',
+              2: 'Your location is unavailable.',
+              3: 'Location lookup timed out.'
+            };
+
+            osmStatus.textContent = messages[error.code] || 'Could not determine your location.';
+            geolocationButton.disabled = false;
+            geolocationButton.textContent = 'Use location';
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 60000
+          }
+        );
+      });
 
       applyButton.addEventListener('click', apply);
       buildButton.addEventListener('click', buildHtml);
