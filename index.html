@@ -92,7 +92,7 @@
         radar.backgroundSrc = null;
 
         try {
-          const { getOpenStreetMapBackground } = await import('./osm.js');
+          const { getOpenStreetMapBackground } = await import('./src/osm.js');
           const imageUrl = await getOpenStreetMapBackground(
             Number(latEl.value),
             Number(lonEl.value),
@@ -144,7 +144,7 @@
         buildButton.textContent = 'Building...';
 
         try {
-          const response = await fetch('./brightsky-radar.js');
+          const response = await fetch('./src/brightsky-radar.js');
           if (!response.ok) {
             throw new Error(`Could not load brightsky-radar.js (${response.status} ${response.statusText})`);
           }
@@ -157,7 +157,7 @@
           const dist = escapeHtmlAttribute(values.dist);
           const size = escapeHtmlAttribute(values.size);
 
-          const { getOpenStreetMapBackground } = await import('./osm.js');
+          const { getOpenStreetMapBackground } = await import('./src/osm.js');
           const backgroundSrc = await getOpenStreetMapBackground(
             values.lat,
             values.lon,
